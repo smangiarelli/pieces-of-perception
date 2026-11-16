@@ -36,6 +36,15 @@ const CONFIG = {
   founderCode: "FOUNDER",
   founderPercent: 20,
 
+  // Every code the box accepts. "until" = last moment it works (Eastern time).
+  // 2026-11-15: PIECESOFTHANKS, 50% off everything, through Dec 15 2026.
+  // The Stripe promotion code must exist with the same name for the
+  // discount to actually be taken at payment.
+  promoCodes: {
+    "FOUNDER":        { percent: 20 },
+    "PIECESOFTHANKS": { percent: 50, until: "2026-12-15T23:59:59-05:00" }
+  },
+
   // ---- Terms and Conditions (must match customer_agreement_source.js) ----
   agreementVersion: "v2.1",
   agreementLastUpdated: "October 4, 2026",
@@ -448,7 +457,8 @@ const CONFIG = {
 
 <script>
 (function () {
-  let founderApplied = false;
+  let founderApplied = false;   // true when ANY valid code is applied
+  let activePromo = null;        // { code, percent }
   let addonsUnlocked = false;
   let accepted = null;   // { email, at, version, optional:{...} }
 
@@ -641,7 +651,7 @@ const CONFIG = {
     opts = opts || {};
     const params = [];
     if (founderApplied && !opts.noPromo) {
-      params.push("prefilled_promo_code=" + encodeURIComponent(CONFIG.founderCode));
+      params.push("prefilled_promo_code=" + encodeURIComponent(activePromo.code));
     }
     if (accepted && accepted.email) {
       params.push("prefilled_email=" + encodeURIComponent(accepted.email));
@@ -657,8 +667,8 @@ const CONFIG = {
     return link + sep + params.join("&");
   }
 
-  function money(n) { return "$" + Number(n).toFixed(0); }
-  function discounted(n) { return n * (1 - CONFIG.founderPercent / 100); }
+  function money(n) { n = Number(n); return "$" + (Number.isInteger(n) ? n.toFixed(0) : n.toFixed(2)); }
+  function discounted(n) { return n * (1 - activePromo.percent / 100); }
 
   // Every purchase button routes through here. If the family has not accepted,
   // the button is inert and opens the modal instead of Stripe.
@@ -676,7 +686,7 @@ const CONFIG = {
       return '<div class="price-line">' +
                '<span class="price-now">' + money(discounted(p.price)) + '</span>' +
                '<span class="price-was">' + money(p.price) + '</span>' +
-               '<span class="price-save">' + CONFIG.founderPercent + '% off</span>' +
+               '<span class="price-save">' + activePromo.percent + '% off</span>' +
              '</div>';
     }
     return '<div class="price-line"><span class="price-now">' + money(p.price) + '</span></div>';
@@ -777,12 +787,22 @@ const CONFIG = {
     var msg = document.getElementById("promoMsg");
     var code = (input.value || "").trim().toUpperCase();
     if (!code) { msg.className = "promo-msg err"; msg.textContent = "Please enter a code."; return; }
-    if (code === CONFIG.founderCode.toUpperCase()) {
+    var promo = CONFIG.promoCodes[code];
+    var expired = promo && promo.until && new Date() > new Date(promo.until);
+    if (promo && !expired) {
+      activePromo = { code: code, percent: promo.percent };
       founderApplied = true;
       msg.className = "promo-msg ok";
-      msg.textContent = "✓ " + CONFIG.founderPercent + "% discount applied. It will be confirmed on the secure payment page.";
+      msg.textContent = "✓ " + promo.percent + "% discount applied. It will be confirmed on the secure payment page.";
+      renderAll();
+    } else if (expired) {
+      activePromo = null;
+      founderApplied = false;
+      msg.className = "promo-msg err";
+      msg.textContent = "That offer has ended. Thank you for your interest.";
       renderAll();
     } else {
+      activePromo = null;
       founderApplied = false;
       msg.className = "promo-msg err";
       msg.textContent = "That code isn't valid. Check the spelling and try again.";
@@ -844,6 +864,13 @@ const CONFIG = {
   if (arl) arl.addEventListener("change", renderRefresh);
 
   document.getElementById("promoBtn").addEventListener("click", applyPromo);
+  // Arriving from the homepage banner (checkout.html?promo=CODE) fills and applies the code.
+  (function () {
+    try {
+      var q = new URLSearchParams(window.location.search).get("promo");
+      if (q) { document.getElementById("promoInput").value = q; applyPromo(); }
+    } catch (e) {}
+  })();
   document.getElementById("promoInput").addEventListener("keydown", function (e) {
     if (e.key === "Enter") applyPromo();
   });

@@ -763,9 +763,19 @@
 <body>
 
 <!-- ─── LAUNCH BANNER ─── -->
-<a href="#sample-report" class="launch-banner">
-  <strong>See a real sample report</strong> &nbsp;before you buy <span class="lb-arrow">&rarr;</span>
+<a href="/checkout.html?promo=PIECESOFTHANKS" class="launch-banner" id="promoBanner">
+  <strong>50% off everything through December 15</strong> &nbsp;&middot;&nbsp; use code <strong>PIECESOFTHANKS</strong> <span class="lb-arrow">&rarr;</span>
 </a>
+<script>
+  // 2026-11-15: after Dec 15 the banner goes back to the sample-report link on its own.
+  (function () {
+    if (new Date() > new Date("2026-12-15T23:59:59-05:00")) {
+      var b = document.getElementById("promoBanner");
+      b.href = "#sample-report";
+      b.innerHTML = '<strong>See a real sample report</strong> &nbsp;before you buy <span class="lb-arrow">&rarr;</span>';
+    }
+  })();
+</script>
 
 <!-- ─── NAVIGATION ─── -->
 <nav class="nav">
