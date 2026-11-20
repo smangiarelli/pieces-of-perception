@@ -890,6 +890,175 @@
   ];
 
   // ─────────────────────────────────────────────────────────────
+  // JOURNEY_STEPS — "What you've tried" + "Still struggling" (2026-11-19).
+  // Beta-group feedback: parents who have already done the work were being
+  // handed the basics again. Every flow now asks where the family is in the
+  // journey; families who have "tried a lot" get one extra screen that looks
+  // at WHY strategies have not held. Feeds the still_struggling synthesis
+  // section, which renders in every report.
+  //
+  // Replaces the old free-text trio (strategies_already_tried /
+  // positive_shifts_strategies / ruled_out_strategies) and
+  // current_clinician_involvement. Those keys are still filled for the
+  // pipeline by data_loader.derive_fields() from the click answers below,
+  // so every existing prompt keeps receiving them.
+  // ─────────────────────────────────────────────────────────────
+  const TRIED_STRATEGY_OPTIONS = [
+    'Visual schedule or picture routine',
+    'First / then language',
+    'Timers or countdown warnings before transitions',
+    'Social stories',
+    'Reward or token chart',
+    'Calm-down corner or sensory space',
+    'Scheduled sensory or movement breaks',
+    'Weighted items or deep pressure',
+    'Noise-cancelling headphones',
+    'Breathing or calming exercises',
+    'Offering choices instead of directions',
+    'Lowering demands on hard days',
+    'Consequences or time-outs',
+    'Planned ignoring',
+    'Occupational therapy (OT)',
+    'Speech therapy (SLP)',
+    'ABA therapy',
+    'Counseling or talk therapy',
+    'Parent coaching or parent training',
+    'Medication (with a doctor)',
+    'Changes to sleep, diet, or screen time',
+    'School supports (IEP, 504, or accommodations)'
+  ];
+  const JOURNEY_TRIED_A_LOT = 'We have tried a lot, and we are still struggling';
+  function journeyHasTried(s) {
+    var v = s.data.journey_stage;
+    return v === 'We have tried some things' || v === JOURNEY_TRIED_A_LOT;
+  }
+
+  const JOURNEY_STEPS = [
+    {
+      id: 'journey_tried',
+      eyebrow: "What you've tried",
+      title: 'Where are you in this journey?',
+      sub: "Be honest — it changes what the report recommends. If you've already done the work, we won't hand you the basics again.",
+      fields: [
+        { key: 'journey_stage', type: 'radio', required: true, triggersRerender: true,
+          label: 'Which feels closest?',
+          options: [
+            'Just starting — still looking for answers',
+            'We have tried some things',
+            JOURNEY_TRIED_A_LOT
+          ] },
+        { key: 'tried_helped', type: 'checkbox', required: false,
+          label: 'Which of these have you tried that helped — even a little — or that you still use?',
+          options: TRIED_STRATEGY_OPTIONS,
+          showIf: journeyHasTried },
+        { key: 'tried_not_helped', type: 'checkbox', required: false,
+          label: 'Which have you tried that did NOT help, stopped working, or made things worse?',
+          help: "Anything you check here won't be handed back to you as a new idea. If the report mentions it at all, it will say what would need to be different this time.",
+          options: TRIED_STRATEGY_OPTIONS,
+          showIf: journeyHasTried },
+        { key: 'strategies_already_tried', type: 'textarea', required: false,
+          label: "Anything else you've tried, or details that matter?",
+          help: "e.g., 'Reward chart worked for 3 days, then stopped.' 'Visual schedule helps at home but not at school.'",
+          placeholder: '' },
+        { key: 'care_team_current', type: 'multi_with_text', required: true, naOption: true,
+          label: "Who is on your child's care team right now?",
+          help: 'Include anyone you are on a waitlist for.',
+          placeholder: '', options: [
+          "Occupational therapy (OT)",
+          "Speech therapy (SLP)",
+          "Physical therapy (PT)",
+          "ABA therapy",
+          "Psychologist",
+          "Psychiatrist",
+          "Counselor / talk therapist",
+          "Developmental pediatrician",
+          "Pediatrician only",
+          "School team (IEP / 504)",
+          "On a waitlist for services",
+          "None currently"
+        ], extraPlaceholder: "Names or details (e.g., 'OT weekly at MercyCare', 'SLP waitlist since June')." },
+      ]
+    },
+    {
+      id: 'journey_still_struggling',
+      // Only for families who have tried a lot. Keys off journey_stage,
+      // which is answered on the step immediately before this one.
+      showIfStep: function (s) { return s.data.journey_stage === JOURNEY_TRIED_A_LOT; },
+      eyebrow: 'Still struggling',
+      title: "You've done a lot. Let's look at why it hasn't held.",
+      sub: "None of this is about blame. When good strategies don't hold, the reason is usually something around the strategy — not the parent.",
+      fields: [
+        { key: 'consistency_across_adults', type: 'radio', required: true, naOption: true, triggersRerender: true,
+          label: 'Do the adults in your child’s life handle hard moments the same way, with the same words?',
+          options: [
+            'Yes — everyone is on the same page',
+            'Mostly — a few differences',
+            'No — different adults handle it differently',
+            'Not sure'
+          ] },
+        { key: 'consistency_gaps', type: 'checkbox', required: false,
+          label: 'Where are the differences?',
+          options: [
+            'Between parents or co-parents',
+            'Between homes',
+            'Grandparents or extended family',
+            'School or daycare',
+            'Babysitters or respite care',
+            'Therapists or providers',
+            'Siblings'
+          ],
+          showIf: function (s) {
+            var v = s.data.consistency_across_adults;
+            return v === 'Mostly — a few differences' || v === 'No — different adults handle it differently';
+          } },
+        { key: 'strategy_trial_length', type: 'radio', required: true, naOption: true,
+          label: 'When you try something new, how long do you usually keep it going before deciding?',
+          options: ['Less than 2 weeks', '2 to 6 weeks', 'More than 6 weeks', 'It varies'] },
+        { key: 'child_response_to_new', type: 'radio', required: true, naOption: true,
+          label: 'When something new is introduced, how does your child usually respond?',
+          options: [
+            'Goes along with it',
+            'Goes along at first, then pushes back',
+            'Pushes back against anything that feels like a demand, a rule, or a reward chart',
+            'Depends on who introduces it'
+          ] },
+        { key: 'stuck_factors', type: 'checkbox', required: false,
+          label: 'What else might be getting in the way? (check any that feel true)',
+          options: [
+            'Sleep is poor or broken',
+            'Possible pain, stomach, or bathroom issues',
+            'Anxiety seems to sit underneath a lot of it',
+            'Big changes or losses in the last year',
+            'Things were tried during an especially stressful stretch',
+            'The approach does not seem to fit how my child thinks',
+            'I am exhausted and running on empty',
+            'Not enough help to keep things going',
+            'Home and school are not on the same page',
+            'Waitlists, cost, or insurance limits',
+            'Nothing else comes to mind'
+          ] },
+        { key: 'last_evaluation_timing', type: 'radio', required: true, naOption: true,
+          label: 'When was your child last formally evaluated (school, medical, or private)?',
+          options: ['Within the last year', '1 to 3 years ago', 'More than 3 years ago', 'Never formally evaluated', 'Not sure'] },
+        { key: 'support_wanted', type: 'checkbox', required: false,
+          label: 'What would help you most right now?',
+          options: [
+            'Questions to ask our providers',
+            'How to get every adult on the same page',
+            'What to ask the school',
+            'Whether to ask for a new evaluation',
+            'Ideas we have NOT already tried',
+            'Where to find more support',
+            'Ways to protect my own energy'
+          ] },
+        { key: 'still_struggling_notes', type: 'textarea', required: false,
+          label: "Anything else about what has and hasn't worked — or what you think is underneath it?",
+          placeholder: '' },
+      ]
+    },
+  ];
+
+  // ─────────────────────────────────────────────────────────────
   // ACTION_STEPS — full Focused Issue Support beta content
   // (PoP_Focused_Issue_Support_Questionnaire_FILL_IN.docx, sections B–D + F)
   // ─────────────────────────────────────────────────────────────
@@ -910,9 +1079,15 @@
       id: 'focused_issue_overview',
       eyebrow: 'The focused issue',
       title: 'What\'s the issue this report should focus on?',
-      sub: 'The heart of this report. One paragraph, your words.',
+      sub: 'The heart of this report. If it is the same thing you just described, tick the box and move on.',
       fields: [
+        { key: 'focus_same_as_challenge', type: 'checkbox', required: false, triggersRerender: true,
+          label: 'Same as the biggest challenge you just told us about?',
+          options: ['Yes — focus the report on that'] },
         { key: 'focused_issue_description', type: 'textarea', required: true,
+          showIf: function (s) {
+            return !(Array.isArray(s.data.focus_same_as_challenge) && s.data.focus_same_as_challenge.length);
+          },
           label: "What's the one specific issue, trigger, trauma, or pattern this report should focus on?",
           help: "Examples: 'Bedtime regression in the last 6 weeks — won't sleep alone after a thunderstorm.' 'New trigger word from a coach that produces shutdowns.' 'Sibling-dynamic spike since the baby was born.'",
           placeholder: '' },
@@ -970,6 +1145,9 @@
           "Numbness / disconnection"
         ], extraPlaceholder: "Other emotional patterns during the focused issue?"},
         { key: 'focused_issue_struggling_direction', type: 'checkbox', required: true, naOption: true,
+          // Comprehensive / Next Chapter ask struggling_direction later in
+          // the profile; the pipeline copies it here (derive_fields).
+          showIf: function (s) { return s.flow === 'action'; },
           label: 'When this issue is active, your child tends to (check all that apply):',
           help: 'The direction of struggling shapes what responses will land.',
           options: [
@@ -1034,6 +1212,9 @@
           "Unsure or do not want to specify"
         ], extraPlaceholder: "Anything else about trauma context we should know?"},
         { key: 'regulation_profile_in_general', type: 'multi_with_text', required: true, naOption: true,
+          // Comprehensive covers this in its own regulation screen; the
+          // pipeline builds this key from those answers (derive_fields).
+          showIf: function (s) { return s.flow === 'action'; },
           label: "What is your child's regulation profile in general?",
           help: "What ALREADY helps them regulate, even when this issue isn't active? Hugs? Pressure? Music? Movement? Quiet space? Specific people?",
           placeholder: '' , options: [
@@ -1048,30 +1229,9 @@
         ], extraPlaceholder: "Other patterns in how your child regulates overall?"},
       ]
     },
-    {
-      id: 'focused_already_tried',
-      eyebrow: "What you've tried",
-      title: "What have you already tried with this specific issue?",
-      sub: "Even things that didn't work are useful — we'll suggest what to try next.",
-      fields: [
-        { key: 'strategies_already_tried', type: 'textarea', required: true, naOption: true, naLabel: 'I can\u2019t answer this \u2014 I understand this part of the report will be more general as a result',
-          label: "List every strategy, intervention, or accommodation you've tried with this specific issue.",
-          help: "Be honest about how each fared. e.g., 'Reward chart — worked 3 days, then stopped. Visual schedule — helped a little. Removing screens before bed — no change.'",
-          placeholder: '' },
-        { key: 'positive_shifts_strategies', type: 'textarea', required: false,
-          label: "Which one or two things — even if they didn't fully solve the issue — produced ANY positive shift?",
-          help: 'Even a slight, brief improvement is data. Name them.',
-          placeholder: '' },
-        { key: 'ruled_out_strategies', type: 'textarea', required: false,
-          label: 'What strategies have you ruled out — and why?',
-          help: "Sometimes 'we tried that, it backfired badly' is the most important info to share.",
-          placeholder: '' },
-        { key: 'current_clinician_involvement', type: 'textarea', required: false,
-          label: 'Are any clinicians, therapists, or specialists currently involved with this specific issue?',
-          help: "If yes, who, and what's their angle? If no, is there a referral on the horizon?",
-          placeholder: '' },
-      ]
-    },
+    // "What you've tried" (+ "Still struggling") replaced the old
+    // focused_already_tried step on 2026-11-19. See JOURNEY_STEPS.
+    ...JOURNEY_STEPS,
     {
       id: 'focused_success_4_weeks',
       eyebrow: 'Success in 4 weeks',
@@ -1168,8 +1328,8 @@
     {
       id: 'comp_b2_regulation',
       eyebrow: 'Regulation',
-      title: 'Meltdowns, shutdowns, and recovery.',
-      sub: 'No need to soften — the more accurate, the better the plan.',
+      title: 'Hard moments, and what helps.',
+      sub: 'In general \u2014 not just the issue you described. No need to soften; the more accurate, the better the plan.',
       fields: [
         { key: 'meltdown_frequency', type: 'radio', required: true, naOption: true, naLabel: 'I can\u2019t answer this \u2014 I understand this part of the report will be more general as a result',
           label: 'How often do meltdowns or shutdowns happen?',
@@ -1231,6 +1391,28 @@
             'Stim or self-soothe repetitively',
             'Cling or seek constant adult presence'
           ] },
+        // 2026-11-19: ONE "what helps" question. It used to be asked twice
+        // (sensory_regulation_inputs on the sensory screen and
+        // emotional_regulation_tools on the social screen) with mostly the
+        // same options. The original option strings are kept so old drafts
+        // and every prompt still match; derive_fields() fills
+        // sensory_regulation_inputs from these picks + the details box.
+        { key: 'emotional_regulation_tools', type: 'checkbox', required: true, naOption: true, triggersRerender: true,
+          label: 'What helps them calm down or regulate? (check all that apply)',
+          options: [
+            'Deep pressure','Weighted items','Movement breaks','Swinging, spinning, or jumping',
+            'Heavy work (pushing, pulling, carrying)','Quiet space','Dim lights or less noise',
+            'Music / audiobooks','Fidgets','Chewing or crunchy snacks','Breathing exercises',
+            'Co-regulation with a parent','A specific person (not parent \u2014 name below)','Nothing consistent yet'
+          ] },
+        { key: 'regulation_specific_person', type: 'text', required: false,
+          label: "If you checked 'specific person,' who?",
+          placeholder: 'e.g., Aunt Jen; Coach Rivera',
+          showIf: function(s) { return Array.isArray(s.data.emotional_regulation_tools) && s.data.emotional_regulation_tools.indexOf('A specific person (not parent \u2014 name below)') > -1; } },
+        { key: 'sensory_regulation_inputs', type: 'textarea', required: false,
+          label: 'Any specifics on what helps?',
+          help: "Exact tools, how long, what works best. e.g., 'Weighted blanket.' 'Trampoline for 10 minutes.' 'Audiobook with one narrator.'",
+          placeholder: '' },
       ]
     },
     {
@@ -1246,25 +1428,10 @@
             'Smell (olfactory)','Proprioceptive / movement','Vestibular (balance / spinning)',
             'Interoceptive (body awareness — hunger, fullness, bathroom)','None significant'
           ] },
-        { key: 'sensory_trigger_examples', type: 'textarea', required: true, naOption: true, naLabel: 'I can\u2019t answer this \u2014 I understand this part of the report will be more general as a result',
+        { key: 'sensory_trigger_examples', type: 'textarea', required: false,
           label: 'For each sensory area you checked, give one or two concrete examples of triggers.',
-          help: "e.g., 'Sound: vacuum, blender, more than 2 voices talking at once. Light: fluorescent overhead at the store.'",
+          help: "One or two examples is plenty. e.g., 'Sound: vacuum, blender, more than 2 voices talking at once. Light: fluorescent overhead at the store.'",
           placeholder: '' },
-        { key: 'sensory_regulation_inputs', type: 'multi_with_text', required: true, naOption: true, naLabel: 'I can\u2019t answer this \u2014 I understand this part of the report will be more general as a result',
-          label: 'What sensory inputs REGULATE them? (deep pressure, movement, music, etc.)',
-          help: "Be specific — exact tools or types. 'Weighted blanket,' 'trampoline 10 minutes,' 'audiobook with single narrator,' etc.",
-          placeholder: '' , options: [
-          "Deep pressure (weighted items, tight hugs)",
-          "Movement (swinging, spinning, jumping)",
-          "Proprioception (heavy work, pushing/pulling)",
-          "Vibration (massagers, electric toothbrush)",
-          "Calming music or white noise",
-          "Dim lighting / sunglasses indoors",
-          "Quiet space with reduced input",
-          "Chewing (gum, crunchy snacks, chewy toys)",
-          "Texture seeking (fidgets, soft fabrics)",
-          "Visual focus items (lava lamps, kaleidoscope)"
-        ], extraPlaceholder: "Other sensory inputs that help regulate?"},
         { key: 'sensory_seeking', type: 'radio', required: true, naOption: true, triggersRerender: true,
           label: 'Does your child SEEK certain sensory experiences in ways that feel unusual or intense?',
           help: 'Examples: crashes into furniture, chews non-food items, needs constant movement, spins, sniffs everything, needs background sound/music to focus.',
@@ -1321,7 +1488,7 @@
     {
       id: 'comp_b5_strengths',
       eyebrow: 'Strengths (the engine)',
-      title: 'Tell us what they do beautifully.',
+      title: 'What they do beautifully \u2014 and what you are aiming for.',
       sub: 'We anchor every plan in strengths first.',
       fields: [
         { key: 'strengths_list', type: 'textarea', required: true, naOption: true, naLabel: 'I can\u2019t answer this \u2014 I understand this part of the report will be more general as a result',
@@ -1332,16 +1499,12 @@
           label: 'Their special interests (the things they could talk about for an hour).',
           help: "These become on-ramps into therapy, school, regulation. Be specific — 'weather,' 'dinosaurs,' 'a specific book series,' 'trains.'",
           placeholder: '' },
-      ]
-    },
-    {
-      id: 'comp_b6_goals',
-      eyebrow: 'Your goals',
-      title: 'Top 3 goals right now.',
-      sub: 'Can be social, academic, daily-living, regulation, self-advocacy — anything.',
-      fields: [
+        { key: 'social_style', type: 'radio', required: true, naOption: true,
+          label: 'Their social style',
+          options: ['Makes friends easily','Has a few friends','Struggles socially','Prefers to be alone'] },
         { key: 'top_3_goals', type: 'textarea', required: true, naOption: true, naLabel: 'I can\u2019t answer this \u2014 I understand this part of the report will be more general as a result',
-          label: 'Your top 3 current goals.',
+          label: 'Your top 3 goals right now.',
+          help: 'Social, academic, daily-living, regulation, self-advocacy \u2014 anything.',
           placeholder: '1.\n2.\n3.' },
       ]
     },
@@ -1351,10 +1514,11 @@
       title: 'Sleep and eating.',
       sub: 'These two anchors shape almost every other behavior.',
       fields: [
-        { key: 'sleep_patterns', type: 'radio', required: true, naOption: true,
+        { key: 'sleep_patterns', type: 'radio', required: true, naOption: true, triggersRerender: true,
           label: 'Sleep patterns',
           options: ['Good','Some difficulty','Significant difficulty'] },
         { key: 'sleep_details', type: 'multi_with_text', required: false,
+          showIf: function(s) { return s.data.sleep_patterns !== 'Good'; },
           label: 'Anything specific about sleep we should know?',
           help: 'Bedtime routine, what helps them fall asleep, night wakings, etc.',
           placeholder: '' , options: [
@@ -1368,10 +1532,11 @@
           "Sleep duration varies widely",
           "Sleeps fine — no concerns"
         ], extraPlaceholder: "Anything else about sleep we should know?"},
-        { key: 'eating_profile', type: 'radio', required: true, naOption: true,
+        { key: 'eating_profile', type: 'radio', required: true, naOption: true, triggersRerender: true,
           label: 'Eating / food',
           options: ['No issues','Some selective eating','Significant feeding challenges'] },
         { key: 'eating_details', type: 'multi_with_text', required: false,
+          showIf: function(s) { return s.data.eating_profile !== 'No issues'; },
           label: 'Anything specific about eating?',
           help: 'Texture preferences, safe foods, foods to skip, blood-sugar quirks, mealtime structure.',
           placeholder: '' , options: [
@@ -1386,28 +1551,6 @@
           "Specific dietary restrictions (allergies, intolerance)",
           "No notable eating issues"
         ], extraPlaceholder: "Anything else about eating we should know?"},
-      ]
-    },
-    {
-      id: 'comp_b8_social',
-      eyebrow: 'Connection & regulation',
-      title: 'Social style and what helps.',
-      sub: 'How they connect, and what helps them recover.',
-      fields: [
-        { key: 'social_style', type: 'radio', required: true, naOption: true,
-          label: 'Their social style',
-          options: ['Makes friends easily','Has a few friends','Struggles socially','Prefers to be alone'] },
-        { key: 'emotional_regulation_tools', type: 'checkbox', required: true, naOption: true, triggersRerender: true,
-          label: 'Emotional regulation tools that currently help (check all that apply)',
-          options: [
-            'Deep pressure','Movement breaks','Quiet space','Music / audiobooks','Fidgets',
-            'Breathing exercises','Weighted items','Co-regulation with a parent',
-            'A specific person (not parent — name below)','Nothing consistent yet'
-          ] },
-        { key: 'regulation_specific_person', type: 'text', required: false,
-          label: "If you checked 'specific person,' who?",
-          placeholder: 'e.g., Aunt Jen; Coach Rivera',
-          showIf: function(s) { return Array.isArray(s.data.emotional_regulation_tools) && s.data.emotional_regulation_tools.indexOf('A specific person (not parent — name below)') > -1; } },
       ]
     },
     {
@@ -1491,25 +1634,17 @@
     {
       id: 'comp_b10_good_hard_day',
       eyebrow: 'The shape of a day',
-      title: 'A good day vs. a hard day.',
-      sub: 'The shape of each tells us what\'s working and what\'s not.',
+      title: 'Good days, hard days, and what sets them off.',
+      sub: "Skip anything you've already told us \u2014 we connect the answers for you.",
       fields: [
         { key: 'good_day_description', type: 'textarea', required: true, naOption: true, naLabel: 'I can\u2019t answer this \u2014 I understand this part of the report will be more general as a result',
           label: 'What does a GOOD day look like?',
           help: 'Concrete — when they wake up, what they do, what they eat, who\'s around, what they say, how it ends.',
           placeholder: '' },
-        { key: 'hard_day_description', type: 'textarea', required: true, naOption: true, naLabel: 'I can\u2019t answer this \u2014 I understand this part of the report will be more general as a result',
+        { key: 'hard_day_description', type: 'textarea', required: false,
           label: 'What does a HARD day look like?',
-          help: 'No need to soften.',
+          help: 'No need to soften. Leave blank if the hard moments you already described cover it.',
           placeholder: '' },
-      ]
-    },
-    {
-      id: 'comp_b11_triggers',
-      eyebrow: 'Specific triggers',
-      title: 'Predictable triggers.',
-      sub: 'List the things you can brace for.',
-      fields: [
         { key: 'predictable_dysregulation_triggers', type: 'multi_with_text', required: true, naOption: true, naLabel: 'I can\u2019t answer this \u2014 I understand this part of the report will be more general as a result',
           label: 'List the situations / words / events that you can predict will dysregulate them.',
           help: "e.g., 'Fluorescent lights at the doctor.' 'Surprise touch.' 'The word stop.' 'Plans changing without warning.' Anything you brace for.",
@@ -1530,10 +1665,9 @@
           "Medical appointments",
           "Separation from a trusted adult"
         ], extraPlaceholder: "Other triggers specific to your child?"},
-        { key: 'trauma_words_to_avoid', type: 'textarea', required: false,
-          label: 'Are there words or phrases they react strongly to that we should make sure NEVER appear in any caregiver guide?',
-          help: 'Some kids have specific trauma-words from past experiences. Optional but important.',
-          placeholder: '' },
+        // trauma_words_to_avoid is no longer asked here (2026-11-19): it was
+        // the same question as phrases_that_do_not_work on the final screen.
+        // derive_fields() copies that answer into trauma_words_to_avoid.
       ]
     },
   ];
@@ -1582,6 +1716,13 @@
     },
     {
       id: 'household_coparenting',
+      // 2026-11-19: single-household families no longer see this screen
+      // (every question on it was "if applicable"). Keys off
+      // household_num_homes, answered on the step immediately before.
+      showIfStep: function (s) {
+        var v = s.data.household_num_homes;
+        return !v || v !== 'One (single household)';
+      },
       eyebrow: 'Co-parenting & transitions',
       title: 'How does your child move between homes?',
       sub: 'These help the report give realistic, household-aware suggestions.',
@@ -1752,12 +1893,12 @@
             'Yes — generate the Extended Family Guide (added to cart)',
             'No — skip'
           ] },
-        { key: 'extfam_avoid_phrases_from_upbringing', type: 'textarea', required: true, naOption: true,
+        { key: 'extfam_avoid_phrases_from_upbringing', type: 'textarea', required: false,
           label: "Phrases or attitudes from how YOU were raised that don't work for your child — and that you wish extended family would set down.",
           help: "e.g., 'Toughen up.' 'Look me in the eye.' 'Because I said so.' 'Don't make a scene.'",
           placeholder: '',
           showIf: function(s) { return s.data.addon_extended_family === 'Yes — generate the Extended Family Guide (added to cart)'; } },
-        { key: 'extfam_relationships_with_specific_members', type: 'textarea', required: true, naOption: true,
+        { key: 'extfam_relationships_with_specific_members', type: 'textarea', required: false,
           label: 'Anything specific about how your child relates to particular extended-family members?',
           help: "e.g., 'Grandma is regulating; Grandpa's tone often overwhelms him.'",
           placeholder: '',
@@ -1838,9 +1979,9 @@
           label: 'If your child is in any group-learning environment (co-op, art class, sport), describe it briefly.',
           placeholder: '',
           showIf: function(s) { return s.data.addon_teacher && s.data.addon_teacher.indexOf('Yes') === 0; } },
-        { key: 'teacher_accommodations_at_home', type: 'textarea', required: true, naOption: true,
+        { key: 'teacher_accommodations_at_home', type: 'textarea', required: false,
           label: "Specific accommodations YOU rely on at home that you'd want any group setting to know about.",
-          help: 'e.g., 25-min movement break minimum; first lesson always wolves; weighted lap pad on chair.',
+          help: 'We already include the regulation tools you told us about \u2014 add anything else. e.g., 25-min movement break minimum; first lesson always wolves; weighted lap pad on chair.',
           placeholder: '',
           showIf: function(s) { return s.data.addon_teacher && s.data.addon_teacher.indexOf('Yes') === 0; } },
       ]
@@ -1859,28 +2000,14 @@
             'Yes — generate the Service Provider Guide (added to cart)',
             'No — skip'
           ] },
-        { key: 'provider_current_providers', type: 'multi_with_text', required: true, naOption: true,
-          label: 'Which providers does your child currently see, or which kind are you actively pursuing?',
-          help: "List specialty + frequency. e.g., 'OT, weekly, sees Dr. Lee at MercyCare.' 'SLP, on waitlist.'",
-          placeholder: '', options: [
-          "Occupational therapy (OT)",
-          "Speech therapy (SLP)",
-          "Physical therapy (PT)",
-          "ABA therapy",
-          "Psychologist",
-          "Psychiatrist",
-          "Counselor / talk therapist",
-          "Developmental pediatrician",
-          "On a waitlist for services",
-          "None currently"
-        ], extraPlaceholder: "Add specialty + frequency (e.g., 'OT, weekly, sees Dr. Lee').",
-          showIf: function(s) { return s.data.addon_service_provider === 'Yes — generate the Service Provider Guide (added to cart)'; } },
+        // provider_current_providers: no longer asked here (2026-11-19).
+        // Filled from care_team_current by derive_fields().
         { key: 'provider_clinical_goals', type: 'textarea', required: true, naOption: true,
           label: 'What clinical goals does your child already have in any current therapy?',
           help: 'Optional but very useful — lets the bridge document align home work with existing clinical goals.',
           placeholder: '',
           showIf: function(s) { return s.data.addon_service_provider === 'Yes — generate the Service Provider Guide (added to cart)'; } },
-        { key: 'provider_social_skills_history', type: 'textarea', required: true, naOption: true,
+        { key: 'provider_social_skills_history', type: 'textarea', required: false,
           label: "Has your child been in a social-skills group before? If yes, what worked / what didn't?",
           placeholder: '',
           showIf: function(s) { return s.data.addon_service_provider === 'Yes — generate the Service Provider Guide (added to cart)'; } },
@@ -2065,19 +2192,19 @@
           label: "When is the next 3-year reevaluation due? (year is fine)",
           placeholder: "e.g., Spring 2027",
           showIf: function(s) { return s.data.iep_addon_choice && s.data.iep_addon_choice.indexOf("Yes") === 0; } },
-        { key: "iep_pls_academic_strengths_concerns", type: "textarea", required: true, naOption: true,
+        { key: "iep_pls_academic_strengths_concerns", type: "textarea", required: false,
           label: "Academic profile: what does your child do well, and where are the challenges?",
-          help: "Reading, writing, math, attention, work completion, organization.",
+          help: "We build this from what you have already told us \u2014 add anything school-specific. Reading, writing, math, attention, work completion, organization.",
           placeholder: "e.g., reads two grade levels above peers; struggles with multi-step word problems; cannot tolerate timed tests.",
           showIf: function(s) { return s.data.iep_addon_choice && s.data.iep_addon_choice.indexOf("Yes") === 0; } },
-        { key: "iep_pls_communication_strengths_concerns", type: "textarea", required: true, naOption: true,
+        { key: "iep_pls_communication_strengths_concerns", type: "textarea", required: false,
           label: "Communication profile: how does your child communicate, and where are the gaps?",
-          help: "Expressive language, receptive understanding, social pragmatics, AAC use.",
+          help: "We build this from what you have already told us \u2014 add anything school-specific. Expressive language, receptive understanding, social pragmatics, AAC use.",
           placeholder: "e.g., highly articulate one-on-one but freezes in groups; struggles to ask for help when overwhelmed.",
           showIf: function(s) { return s.data.iep_addon_choice && s.data.iep_addon_choice.indexOf("Yes") === 0; } },
-        { key: "iep_pls_social_strengths_concerns", type: "textarea", required: true, naOption: true,
+        { key: "iep_pls_social_strengths_concerns", type: "textarea", required: false,
           label: "Social profile: how does your child interact with peers and adults?",
-          help: "Friendships, group dynamics, conflict, trust with new adults.",
+          help: "We build this from what you have already told us \u2014 add anything school-specific. Friendships, group dynamics, conflict, trust with new adults.",
           placeholder: "e.g., loves 1:1 with a familiar adult; avoids group play; reads adult body language carefully before approaching.",
           showIf: function(s) { return s.data.iep_addon_choice && s.data.iep_addon_choice.indexOf("Yes") === 0; } },
         { key: "iep_priority_goal_areas", type: "checkbox", required: true, naOption: true,
@@ -2163,48 +2290,51 @@
       sub: 'These populate the Babysitter Care Guide. Each line goes onto the printed contact card.',
       showIf: function(s) { return s.data.addon_babysitter === 'Yes — generate the Babysitter Guide (added to cart)'; },
       fields: [
-        { key: 'sitter_mom_name_number', type: 'text', required: true, naOption: true,
+        { key: 'sitter_mom_name_number', type: 'text', required: false,
           label: 'PARENT 1 · Name + Number', placeholder: 'Maria, 401-555-0100',
           showIf: function(s) { return s.data.addon_babysitter === 'Yes — generate the Babysitter Guide (added to cart)'; } },
-        { key: 'sitter_dad_partner_name_number', type: 'text', required: true, naOption: true,
+        { key: 'sitter_dad_partner_name_number', type: 'text', required: false,
           label: 'PARENT 2 · Name + Number', placeholder: '',
           showIf: function(s) { return s.data.addon_babysitter === 'Yes — generate the Babysitter Guide (added to cart)'; } },
-        { key: 'sitter_close_neighbor_name_number', type: 'text', required: true, naOption: true,
+        { key: 'sitter_close_neighbor_name_number', type: 'text', required: false,
           label: 'CLOSE NEIGHBOR · Name + Number',
           showIf: function(s) { return s.data.addon_babysitter === 'Yes — generate the Babysitter Guide (added to cart)'; } },
-        { key: 'sitter_backup_family_name_number', type: 'text', required: true, naOption: true,
+        { key: 'sitter_backup_family_name_number', type: 'text', required: false,
           label: 'BACKUP FAMILY MEMBER · Name + Number',
           showIf: function(s) { return s.data.addon_babysitter === 'Yes — generate the Babysitter Guide (added to cart)'; } },
-        { key: 'sitter_pediatrician_name_number', type: 'text', required: true, naOption: true,
+        { key: 'sitter_pediatrician_name_number', type: 'text', required: false,
           label: 'PEDIATRICIAN · Name + Number',
           showIf: function(s) { return s.data.addon_babysitter === 'Yes — generate the Babysitter Guide (added to cart)'; } },
-        { key: 'sitter_after_hours_care_name_number', type: 'text', required: true, naOption: true,
+        { key: 'sitter_after_hours_care_name_number', type: 'text', required: false,
           label: 'AFTER-HOURS CARE · Name + Number',
           showIf: function(s) { return s.data.addon_babysitter === 'Yes — generate the Babysitter Guide (added to cart)'; } },
-        { key: 'sitter_home_address', type: 'text', required: true, naOption: true,
+        { key: 'sitter_home_address', type: 'text', required: false,
           label: 'HOME ADDRESS · Street, City, State, Zip',
           showIf: function(s) { return s.data.addon_babysitter === 'Yes — generate the Babysitter Guide (added to cart)'; } },
-        { key: 'sitter_cross_streets_gate_code', type: 'text', required: true, naOption: true,
+        { key: 'sitter_cross_streets_gate_code', type: 'text', required: false,
           label: 'CROSS-STREETS / GATE CODE · If relevant',
           showIf: function(s) { return s.data.addon_babysitter === 'Yes — generate the Babysitter Guide (added to cart)'; } },
-        { key: 'sitter_allergies_medications', type: 'text', required: true, naOption: true,
+        { key: 'sitter_allergies_medications', type: 'text', required: false,
           label: 'ALLERGIES / MEDICATIONS · List clearly',
           showIf: function(s) { return s.data.addon_babysitter === 'Yes — generate the Babysitter Guide (added to cart)'; } },
-        { key: 'sitter_insurance_info', type: 'text', required: true, naOption: true,
+        { key: 'sitter_insurance_info', type: 'text', required: false,
           label: 'INSURANCE INFO · Carrier + ID',
           help: "This goes only on the Babysitter Guide as an emergency-contact reference (so a sitter has it if your child needs urgent care). Pieces of Perception does not use, share, or process this for any other purpose.",
           showIf: function(s) { return s.data.addon_babysitter === 'Yes — generate the Babysitter Guide (added to cart)'; } },
-        { key: 'sitter_local_er', type: 'text', required: true, naOption: true,
+        { key: 'sitter_local_er', type: 'text', required: false,
           label: 'LOCAL ER · Name + Address',
           showIf: function(s) { return s.data.addon_babysitter === 'Yes — generate the Babysitter Guide (added to cart)'; } },
-        { key: 'sitter_foods_loved', type: 'textarea', required: true, naOption: true,
+        { key: 'sitter_foods_loved', type: 'textarea', required: false,
           label: "Foods they love (sitter can't go wrong with these)",
+          help: "If blank, this line is left open on the printed card so you can write it in by hand.",
           showIf: function(s) { return s.data.addon_babysitter === 'Yes — generate the Babysitter Guide (added to cart)'; } },
-        { key: 'sitter_foods_to_skip', type: 'textarea', required: true, naOption: true,
+        { key: 'sitter_foods_to_skip', type: 'textarea', required: false,
           label: "Foods to skip on a sitter's watch",
+          help: "If blank, this line is left open on the printed card so you can write it in by hand.",
           showIf: function(s) { return s.data.addon_babysitter === 'Yes — generate the Babysitter Guide (added to cart)'; } },
-        { key: 'sitter_bedtime_routine', type: 'textarea', required: true, naOption: true,
+        { key: 'sitter_bedtime_routine', type: 'textarea', required: false,
           label: 'Bedtime routine — exact steps a sitter should follow',
+          help: "If blank, this line is left open on the printed card so you can write it in by hand.",
           showIf: function(s) { return s.data.addon_babysitter === 'Yes — generate the Babysitter Guide (added to cart)'; } },
       ]
     },
@@ -2218,12 +2348,12 @@
         { key: 'addon_extended_family', type: 'radio', required: true, triggersRerender: true,
           label: 'Generate an Extended Family / Close Friends Guide?',
           options: ['Yes — generate the Extended Family Guide (added to cart)','No — skip'] },
-        { key: 'extfam_avoid_phrases_from_upbringing', type: 'textarea', required: true, naOption: true,
+        { key: 'extfam_avoid_phrases_from_upbringing', type: 'textarea', required: false,
           label: "Are there specific phrases or attitudes from how YOU were raised that don't work for your child — and that you wish extended family would set down?",
           help: "e.g., 'Toughen up.' 'Look me in the eye.' 'Because I said so.' 'Don't make a scene.'",
           placeholder: '',
           showIf: function(s) { return s.data.addon_extended_family === 'Yes — generate the Extended Family Guide (added to cart)'; } },
-        { key: 'extfam_relationships_with_specific_members', type: 'textarea', required: true, naOption: true,
+        { key: 'extfam_relationships_with_specific_members', type: 'textarea', required: false,
           label: 'Anything specific about how your child relates to particular extended-family members?',
           help: "e.g., 'Grandma is regulating; Grandpa's tone often overwhelms him.' Will tune the guide.",
           placeholder: '',
@@ -2304,9 +2434,9 @@
           label: 'If your child is in any group-learning environment (co-op, art class, sport), describe it briefly.',
           placeholder: '',
           showIf: function(s) { return s.data.addon_teacher && s.data.addon_teacher.indexOf('Yes') === 0; } },
-        { key: 'teacher_accommodations_at_home', type: 'textarea', required: true, naOption: true,
+        { key: 'teacher_accommodations_at_home', type: 'textarea', required: false,
           label: "Specific accommodations YOU rely on at home that you'd want any group setting to know about.",
-          help: 'e.g., 25-min movement break minimum; first lesson always wolves; weighted lap pad on chair.',
+          help: 'We already include the regulation tools you told us about \u2014 add anything else. e.g., 25-min movement break minimum; first lesson always wolves; weighted lap pad on chair.',
           placeholder: '',
           showIf: function(s) { return s.data.addon_teacher && s.data.addon_teacher.indexOf('Yes') === 0; } },
       ]
@@ -2322,28 +2452,14 @@
           disclaimer: '* The Service Provider / Therapy Guide is an informational, supportive bridge document. It is <strong>not</strong> a clinical evaluation, diagnosis, treatment plan, or a substitute for the professional judgment of your child\u2019s providers, and it is not prepared by a licensed clinician. Share it with providers at your discretion. See the full <a href="/terms-and-conditions.html" target="_blank" rel="noopener">Terms and Conditions</a> for details.',
           label: 'Generate a Service Provider / Therapy Guide?',
           options: ['Yes — generate the Service Provider Guide (added to cart)','No — skip'] },
-        { key: 'provider_current_providers', type: 'multi_with_text', required: true, naOption: true,
-          label: 'Which providers does your child currently see, or which kind are you actively pursuing?',
-          help: "List specialty + frequency. e.g., 'OT, weekly, sees Dr. Lee at MercyCare.' 'SLP, on waitlist.'",
-          placeholder: '', options: [
-          "Occupational therapy (OT)",
-          "Speech therapy (SLP)",
-          "Physical therapy (PT)",
-          "ABA therapy",
-          "Psychologist",
-          "Psychiatrist",
-          "Counselor / talk therapist",
-          "Developmental pediatrician",
-          "On a waitlist for services",
-          "None currently"
-        ], extraPlaceholder: "Add specialty + frequency (e.g., 'OT, weekly, sees Dr. Lee').",
-          showIf: function(s) { return s.data.addon_service_provider === 'Yes — generate the Service Provider Guide (added to cart)'; } },
+        // provider_current_providers: no longer asked here (2026-11-19).
+        // Filled from care_team_current by derive_fields().
         { key: 'provider_clinical_goals', type: 'textarea', required: true, naOption: true,
           label: 'What clinical goals does your child already have in any current therapy?',
           help: 'Optional but very useful — lets the bridge document align home work with existing clinical goals.',
           placeholder: '',
           showIf: function(s) { return s.data.addon_service_provider === 'Yes — generate the Service Provider Guide (added to cart)'; } },
-        { key: 'provider_social_skills_history', type: 'textarea', required: true, naOption: true,
+        { key: 'provider_social_skills_history', type: 'textarea', required: false,
           label: "Has your child been in a social-skills group before? If yes, what worked / what didn't?",
           placeholder: '',
           showIf: function(s) { return s.data.addon_service_provider === 'Yes — generate the Service Provider Guide (added to cart)'; } },
@@ -2528,19 +2644,19 @@
           label: "When is the next 3-year reevaluation due? (year is fine)",
           placeholder: "e.g., Spring 2027",
           showIf: function(s) { return s.data.iep_addon_choice && s.data.iep_addon_choice.indexOf("Yes") === 0; } },
-        { key: "iep_pls_academic_strengths_concerns", type: "textarea", required: true, naOption: true,
+        { key: "iep_pls_academic_strengths_concerns", type: "textarea", required: false,
           label: "Academic profile: what does your child do well, and where are the challenges?",
-          help: "Reading, writing, math, attention, work completion, organization.",
+          help: "We build this from what you have already told us \u2014 add anything school-specific. Reading, writing, math, attention, work completion, organization.",
           placeholder: "e.g., reads two grade levels above peers; struggles with multi-step word problems; cannot tolerate timed tests.",
           showIf: function(s) { return s.data.iep_addon_choice && s.data.iep_addon_choice.indexOf("Yes") === 0; } },
-        { key: "iep_pls_communication_strengths_concerns", type: "textarea", required: true, naOption: true,
+        { key: "iep_pls_communication_strengths_concerns", type: "textarea", required: false,
           label: "Communication profile: how does your child communicate, and where are the gaps?",
-          help: "Expressive language, receptive understanding, social pragmatics, AAC use.",
+          help: "We build this from what you have already told us \u2014 add anything school-specific. Expressive language, receptive understanding, social pragmatics, AAC use.",
           placeholder: "e.g., highly articulate one-on-one but freezes in groups; struggles to ask for help when overwhelmed.",
           showIf: function(s) { return s.data.iep_addon_choice && s.data.iep_addon_choice.indexOf("Yes") === 0; } },
-        { key: "iep_pls_social_strengths_concerns", type: "textarea", required: true, naOption: true,
+        { key: "iep_pls_social_strengths_concerns", type: "textarea", required: false,
           label: "Social profile: how does your child interact with peers and adults?",
-          help: "Friendships, group dynamics, conflict, trust with new adults.",
+          help: "We build this from what you have already told us \u2014 add anything school-specific. Friendships, group dynamics, conflict, trust with new adults.",
           placeholder: "e.g., loves 1:1 with a familiar adult; avoids group play; reads adult body language carefully before approaching.",
           showIf: function(s) { return s.data.iep_addon_choice && s.data.iep_addon_choice.indexOf("Yes") === 0; } },
         { key: "iep_priority_goal_areas", type: "checkbox", required: true, naOption: true,
@@ -2617,7 +2733,7 @@
           placeholder: '' },
         { key: 'phrases_that_do_not_work', type: 'textarea', required: true, naOption: true,
           label: 'Specific phrases or words that DO NOT work — that we should make sure never appear in any caregiver guide.',
-          help: "e.g., 'STOP' is a trauma trigger. 'Calm down.' 'Because I said so.' Whatever has backfired.",
+          help: "Include any words tied to a past hard experience. e.g., 'STOP' is a trauma trigger. 'Calm down.' 'Because I said so.' Whatever has backfired.",
           placeholder: '' },
       ]
     },
@@ -3141,11 +3257,15 @@
         .concat(ACTION_ADDON_STEPS)
         .concat(FINAL_STEPS);
     } else if (state.flow === 'comprehensive') {
-      // FOCUSED_ISSUE_STEPS inserted after the comprehensive child-profile
-      // sections (parity fix 2026-06-11 — see FOCUSED_ISSUE_STEPS comment).
+      // FOCUSED_ISSUE_STEPS (parity fix 2026-06-11) now come FIRST, right
+      // after "biggest challenge" (2026-11-19): parents describe the thing
+      // weighing on them while it is fresh, can tick "same as my biggest
+      // challenge", and the general profile that follows is framed as
+      // "in general, not just this issue" instead of feeling like a loop.
+      // FOCUSED_ISSUE_STEPS also carries JOURNEY_STEPS (what you've tried).
       steps = SHARED_STEPS
-        .concat(COMPREHENSIVE_STEPS)
         .concat(FOCUSED_ISSUE_STEPS)
+        .concat(COMPREHENSIVE_STEPS)
         .concat(HOUSEHOLD_STEPS)
         .concat(SIBLING_STEPS)
         .concat(COMPREHENSIVE_ADDON_STEPS)
@@ -3154,9 +3274,12 @@
       // Next Chapter Profile (16+). The full comprehensive core, then the
       // transition block. FOCUSED_ISSUE_STEPS is deliberately left out:
       // this flow is not about one presenting issue.
+      // JOURNEY_STEPS (what you've tried / still struggling) added
+      // 2026-11-19 — every flow gets it.
       steps = SHARED_STEPS
         .concat(COMPREHENSIVE_STEPS)
         .concat(TRANSITION_STEPS)
+        .concat(JOURNEY_STEPS)
         .concat(HOUSEHOLD_STEPS)
         .concat(SIBLING_STEPS)
         .concat(COMPREHENSIVE_ADDON_STEPS)
